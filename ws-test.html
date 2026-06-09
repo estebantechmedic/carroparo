@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Test WebSocket - Carro de Paro</title>
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
+    h2 { color: #569cd6; }
+    #log { background: #252526; border: 1px solid #444; padding: 12px; height: 400px;
+           overflow-y: auto; font-size: 13px; }
+    .ok    { color: #4ec9b0; }
+    .info  { color: #dcdcaa; }
+    .error { color: #f44747; }
+    label  { color: #9cdcfe; }
+    input  { background: #3c3c3c; color: #d4d4d4; border: 1px solid #555;
+             padding: 4px 8px; width: 80px; }
+    button { background: #0e639c; color: white; border: none; padding: 6px 14px;
+             cursor: pointer; margin-left: 8px; }
+    button:hover { background: #1177bb; }
+  </style>
+</head>
+<body>
+  <h2>WebSocket Test — Carro de Paro</h2>
+
+  <p>
+    <label>Apertura ID:</label>
+    <input id="openingId" type="number" value="1">
+    <button onclick="connect()">Conectar</button>
+    <button onclick="disconnect()">Desconectar</button>
+  </p>
+
+  <div id="log"></div>
+
+  <script>
+    let client = null;
+
+    function log(msg, cls) {
+      const div = document.getElementById('log');
+      const line = document.createElement('div');
+      line.className = cls || 'info';
+      line.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+      div.appendChild(line);
+      div.scrollTop = div.scrollHeight;
+    }
+
+    function connect() {
+      if (client && client.active) {
+        log('Ya estás conectado.', 'info');
+        return;
+      }
+
+      const openingId = document.getElementById('openingId').value;
+
+      client = new StompJs.Client({
+        webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+        onConnect: () => {
+          log('✓ WebSocket conectado', 'ok');
+
+          client.subscribe('/topic/carts/status', msg => {
+            const data = JSON.parse(msg.body);
+            log('📦 Estado de carro → ' + JSON.stringify(data), 'ok');
+          });
+
+          client.subscribe('/topic/openings/' + openingId + '/lines', msg => {
+            const data = JSON.parse(msg.body);
+            log('🔍 Ítem escaneado → ' + JSON.stringify(data), 'info');
+          });
+
+          client.subscribe('/topic/alerts/expiring', msg => {
+            const data = JSON.parse(msg.body);
+            log('⚠️  Alertas de vencimiento → ' + data.length + ' lotes', 'error');
+          });
+        },
+        onStompError: frame => log('Error STOMP: ' + frame.headers['message'], 'error'),
+        onDisconnect: () => log('Desconectado', 'error'),
+        onWebSocketError: e => log('Error WebSocket: ' + e, 'error')
+      });
+
+      client.activate();
+      log('Conectando a ws://localhost:8080/ws ...', 'info');
+    }
+
+    function disconnect() {
+      if (client) { client.deactivate(); client = null; }
+    }
+  </script>
+</body>
+</html>
