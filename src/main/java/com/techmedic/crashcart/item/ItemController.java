@@ -86,4 +86,10 @@ public class ItemController {
         );
         return ResponseEntity.ok(image);
     }
+
+    @GetMapping(value = "/lots/{id}/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> getLotQr(@PathVariable Long id) {
+        ItemLot lot = itemService.findLotEntityById(id);
+        return ResponseEntity.ok(barcodeService.generateQrBytes(lot.getInternalBarcode()));
+    }
 }

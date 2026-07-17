@@ -1,9 +1,12 @@
 package com.techmedic.crashcart.shared;
 
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.WriterException;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.oned.Code128Writer;
+import com.google.zxing.qrcode.QRCodeWriter;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
@@ -13,6 +16,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 
 @Service
 public class BarcodeService {
@@ -77,6 +81,20 @@ public class BarcodeService {
 
         } catch (IOException e) {
             throw new RuntimeException("Error generando el código de barras", e);
+        }
+    }
+
+    public byte[] generateQrBytes(String value) {
+        try {
+            QRCodeWriter writer = new QRCodeWriter();
+            BitMatrix matrix = writer.encode(value, BarcodeFormat.QR_CODE, 200, 200,
+                    Map.of(EncodeHintType.MARGIN, 1));
+            BufferedImage image = MatrixToImageWriter.toBufferedImage(matrix);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(image, "PNG", out);
+            return out.toByteArray();
+        } catch (WriterException | IOException e) {
+            throw new RuntimeException("Error generando el código QR", e);
         }
     }
 

@@ -1,10 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Row, Col, Card, Statistic, Table, Tag, Typography, Spin, Alert } from 'antd';
+import { Row, Col, Card, Statistic, Table, Tag, Typography, Spin, Alert, Button, message } from 'antd';
 import {
   MedicineBoxOutlined, AlertOutlined,
-  CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined
+  CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined, FilePdfOutlined
 } from '@ant-design/icons';
 import { getDashboard } from '../api/dashboard';
+import { getOpeningReport } from '../api/openings';
+
+const downloadPdf = async (openingId) => {
+  try {
+    const res = await getOpeningReport(openingId);
+    const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+    const a   = document.createElement('a');
+    a.href     = url;
+    a.download = `auditoria-${openingId}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch {
+    message.error('Error al generar el reporte');
+  }
+};
 
 const { Title } = Typography;
 
@@ -40,6 +55,19 @@ const recentColumns = [
       ? `${r.totalFound} / ${r.totalRequired}`
       : '—',
     width: 90
+  },
+  {
+    title: '',
+    width: 50,
+    render: (_, r) => r.status !== 'IN_PROGRESS'
+      ? (
+        <Button
+          size="small"
+          icon={<FilePdfOutlined />}
+          onClick={() => downloadPdf(r.id)}
+        />
+      )
+      : null,
   }
 ];
 

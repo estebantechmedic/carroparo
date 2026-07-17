@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Typography, Input, Table, Tag, Progress, Button, Modal,
   Form, Space, message, Spin, Descriptions, Divider, Alert
@@ -9,21 +9,9 @@ import { getOpening, scanItem, completeOpening, getOpeningReport } from '../api/
 
 const { Title, Text } = Typography;
 
-const STATUS_COLORS = {
-  OK:       'success',
-  MISSING:  'error',
-  EXTRA:    'warning',
-};
-
-const STATUS_LABELS = {
-  OK:       'OK',
-  MISSING:  'Faltante',
-  EXTRA:    'Extra',
-};
 
 export default function Opening() {
   const { id }                          = useParams();
-  const navigate                        = useNavigate();
   const barcodeRef                      = useRef(null);
   const [opening, setOpening]           = useState(null);
   const [loading, setLoading]           = useState(true);
@@ -57,7 +45,7 @@ export default function Opening() {
       message.error(err.response?.data?.message || 'Error al escanear');
     } finally {
       setScanning(false);
-      barcodeRef.current?.focus();
+      setTimeout(() => barcodeRef.current?.focus(), 0);
     }
   };
 
@@ -86,7 +74,8 @@ export default function Opening() {
         notes:             values.notes || null,
       });
       message.success('Verificación completada');
-      navigate('/carts');
+      setCompleteOpen(false);
+      await load();
     } catch (err) {
       message.error(err.response?.data?.message || 'Error al completar');
     } finally {
@@ -104,27 +93,35 @@ export default function Opening() {
     : null;
 
   const lineColumns = [
-    { title: '#',          dataIndex: 'lineNumber', width: 50 },
-    { title: 'Ítem',       dataIndex: 'itemName' },
-    { title: 'Categoría',  dataIndex: 'categoryName', render: v => v || '—' },
-    { title: 'Lote',       dataIndex: 'lotNumber',    render: v => v || '—' },
+    { title: 'Ítem',      dataIndex: 'itemName' },
+    { title: 'Categoría', dataIndex: 'itemCategory',    render: v => v || '—' },
+    { title: 'Lote',      dataIndex: 'lotNumber',       render: v => v || '—' },
     {
       title: 'Vence',
-      dataIndex: 'expiryDate',
-      render: (v, row) => {
+      dataIndex: 'expirationDate',
+      render: v => {
         if (!v) return '—';
-        const color = row.daysUntilExpiry !== undefined && row.daysUntilExpiry < 30 ? 'orange' : undefined;
-        return <Text style={color ? { color } : {}}>{v}</Text>;
+        const soon = new Date(v) < new Date(Date.now() + 30 * 86400000);
+        return <Text style={soon ? { color: 'orange' } : {}}>{v}</Text>;
       },
     },
     {
-      title: 'Estado',
-      dataIndex: 'status',
-      render: s => s
-        ? <Tag color={STATUS_COLORS[s]}>{STATUS_LABELS[s]}</Tag>
-        : '—',
+      title: 'Cant.',
+      dataIndex: 'quantityFound',
+      width: 70,
+      align: 'center',
+      render: v => <Tag color="blue">{v}</Tag>,
     },
-    { title: 'Barcode',    dataIndex: 'barcode',      render: v => v || <Text type="secondary">manual</Text> },
+    {
+      title: 'Presente',
+      dataIndex: 'present',
+      width: 90,
+      align: 'center',
+      render: v => v
+        ? <Tag color="success">Sí</Tag>
+        : <Tag color="error">No</Tag>,
+    },
+    { title: 'Barcode', dataIndex: 'internalBarcode', render: v => v || <Text type="secondary">manual</Text> },
   ];
 
   return (
@@ -168,7 +165,6 @@ export default function Opening() {
             onChange={e => setBarcode(e.target.value)}
             onKeyDown={handleScan}
             placeholder="Escanear o escribir barcode y presionar Enter"
-            disabled={scanning}
             style={{ marginTop: 6, maxWidth: 420 }}
             size="large"
           />

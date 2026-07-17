@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  Table, Tag, Input, Select, Typography, Spin,
+  Table, Tag, Input, InputNumber, Select, Typography, Spin,
   Space, Tooltip, Button, Modal, Form, Switch, DatePicker, message
 } from 'antd';
-import { SearchOutlined, BarcodeOutlined, PlusOutlined } from '@ant-design/icons';
+import { SearchOutlined, BarcodeOutlined, PlusOutlined, QrcodeOutlined, PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { getItems, createItem, getItemLots, registerLot, getLotLabelUrl } from '../api/items';
+import { getItems, createItem, getItemLots, registerLot, getLotLabelUrl, getLotQrUrl } from '../api/items';
+import { printLotQrLabel } from '../utils/brotherPrint';
 import { useAuth } from '../contexts/AuthContext';
 
 const { Title } = Typography;
@@ -25,6 +26,9 @@ function LotsTable({ item, canWrite }) {
   const [loading, setLoading] = useState(true);
   const [lotOpen, setLotOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [qrLot, setQrLot]       = useState(null);
+  const [copies, setCopies]     = useState(1);
+  const [printing, setPrinting] = useState(false);
   const [form]                = Form.useForm();
 
   const loadLots = () =>
@@ -53,6 +57,19 @@ function LotsTable({ item, canWrite }) {
     }
   };
 
+  const handlePrintQr = async () => {
+    setPrinting(true);
+    try {
+      await printLotQrLabel(qrLot, copies);
+      message.success('Enviado a imprimir');
+    } catch (e) {
+      console.error('[b-PAC] Error al imprimir:', e);
+      message.error(e.message || 'Error desconocido al imprimir', 8);
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   if (loading) return <Spin size="small" />;
 
   const cols = [
@@ -69,13 +86,22 @@ function LotsTable({ item, canWrite }) {
     {
       title: 'Etiqueta',
       render: (_, lot) => (
-        <Tooltip title="Ver etiqueta de barcode">
-          <Button
-            size="small"
-            icon={<BarcodeOutlined />}
-            onClick={() => window.open(getLotLabelUrl(lot.id), '_blank')}
-          />
-        </Tooltip>
+        <Space>
+          <Tooltip title="Ver etiqueta de barcode">
+            <Button
+              size="small"
+              icon={<BarcodeOutlined />}
+              onClick={() => window.open(getLotLabelUrl(lot.id), '_blank')}
+            />
+          </Tooltip>
+          <Tooltip title="Ver código QR">
+            <Button
+              size="small"
+              icon={<QrcodeOutlined />}
+              onClick={() => setQrLot(lot)}
+            />
+          </Tooltip>
+        </Space>
       ),
     },
   ];
@@ -97,6 +123,47 @@ function LotsTable({ item, canWrite }) {
         ? <Typography.Text type="secondary">Sin lotes registrados</Typography.Text>
         : <Table dataSource={lots} columns={cols} rowKey="id" size="small" pagination={false} />
       }
+
+      <Modal
+        title={`Código QR — ${qrLot?.internalBarcode}`}
+        open={!!qrLot}
+        onCancel={() => { setQrLot(null); setCopies(1); }}
+        width={280}
+        centered
+        footer={
+          <Button
+            type="primary"
+            icon={<PrinterOutlined />}
+            loading={printing}
+            onClick={handlePrintQr}
+          >
+            Imprimir en PT-P750W
+          </Button>
+        }
+      >
+        {qrLot && (
+          <div style={{ textAlign: 'center', padding: '16px 0' }}>
+            <img
+              src={getLotQrUrl(qrLot.id)}
+              alt="QR del lote"
+              style={{ width: 200, height: 200 }}
+            />
+            <div style={{ marginTop: 8, fontSize: 12, color: '#666' }}>
+              {qrLot.internalBarcode}
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <span style={{ fontSize: 13, marginRight: 8 }}>Copias:</span>
+              <InputNumber
+                min={1}
+                max={99}
+                value={copies}
+                onChange={v => setCopies(v || 1)}
+                style={{ width: 80 }}
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         title={`Agregar lote — ${item.name}`}
